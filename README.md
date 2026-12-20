@@ -27,7 +27,7 @@ Messages are JSON: the client sends `hello` (name, device) and `state` (x, z, ry
 ## Deploy (Cloudflare Workers Builds)
 
 1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Import a repository** → pick this repo.
-2. Build command: `npm run build`. Deploy command: `npx wrangler deploy`.
+2. Deploy command: `npx wrangler deploy` (it builds the client itself through the `build` hook in `wrangler.jsonc`, so the build command can stay empty).
 3. Every push to `main` deploys automatically.
 
 ## Build plan

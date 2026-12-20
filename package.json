@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.worker.json --noEmit && vite build",
-    "preview": "npm run build && wrangler dev",
-    "deploy": "npm run build && wrangler deploy"
+    "preview": "wrangler dev",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "three": "0.170.0"
