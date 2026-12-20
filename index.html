@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Free Sample Goblin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="labels"></div>
+  <div class="hud" id="portraits">
+    <div class="pf" style="--c:#30a46c"><i></i>You</div>
+    <div class="pf" style="--c:#e5484d"><i></i>Gerta</div>
+    <div class="pf g" style="--c:#1b2a6b"><i></i>Big Mo</div>
+    <div class="pf" style="--c:#8e4ec6"><i></i>Pip</div>
+    <div class="pf" style="--c:#f76b15"><i></i>Lena</div>
+  </div>
+  <div class="hud" id="timer">7:42</div>
+  <div class="hud" id="note"><small>Samples</small><b id="nSamples">0</b><small id="nStolen">0 stolen items</small></div>
+  <div class="hud" id="role">Goblin</div>
+  <div class="hud" id="toast"></div>
+  <div class="hud" id="prompt" hidden></div>
+  <div class="hud" id="meter">Look <span></span><span></span><span></span> <em id="meterTxt" style="font-style:normal">New look</em></div>
+  <div class="hud" id="help">WASD to walk, drag mouse to look, Shift to sneak, E to interact</div>
+  <div id="phone"><div id="stick"><div id="knob"></div></div><button id="act" disabled>Eat</button><button id="chat">Chat</button></div>
+  <div id="bar">
+    <button id="bGame" aria-pressed="true">Play camera</button>
+    <button id="bOrbit" aria-pressed="false">Look around</button>
+    <button id="bPhone" aria-pressed="false">Phone view</button>
+    <button id="bLabels" aria-pressed="true">Labels</button>
+    <button id="bQ" aria-pressed="true">High quality</button>
+  </div>
+  <div id="load">Stocking the shelves...</div>
+</div>
+<script type="module" src="/src/game.js"></script>
+</body>
+</html>
