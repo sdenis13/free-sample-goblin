@@ -16,7 +16,7 @@ const cv=$('cv');
 const touch=matchMedia('(pointer:coarse)').matches;
 if(touch)document.body.classList.add('phone');
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,touch?1.5:2));
+const MAXPR=Math.min(devicePixelRatio,touch?1.25:1.5);let pr=Math.min(MAXPR,touch?1:1.25);renderer.setPixelRatio(pr);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.88;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#f6e3cf');
@@ -24,7 +24,7 @@ const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene
 const cam=new THREE.PerspectiveCamera(50,1,.1,200);
 const controls=new OrbitControls(cam,cv);controls.enabled=false;controls.maxPolarAngle=1.42;controls.minDistance=5;controls.maxDistance=48;controls.enableDamping=true;
 scene.add(new THREE.HemisphereLight('#fff6ea','#a89480',.7));
-const sun=new THREE.DirectionalLight('#fff0da',2.4);sun.position.set(9,26,7);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.radius=3;
+const sun=new THREE.DirectionalLight('#fff0da',2.4);sun.position.set(9,26,7);sun.castShadow=true;sun.shadow.mapSize.set(touch?1024:2048,touch?1024:2048);sun.shadow.radius=3;
 Object.assign(sun.shadow.camera,{left:-24,right:24,top:18,bottom:-18,near:1,far:70});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;scene.add(sun);
 
 // ---------- helpers ----------
@@ -443,6 +443,7 @@ function nextGoal(n){
 let youOutfit={shirt:PAL.green,pants:'#3e63dd',skin:SKIN[1],hat:'beanie',hatC:PAL.yellow,glasses:true,hair:'#3a2618',style:'short',bag:null};
 let you=person({x:-4.5,z:10.2,ry:Math.PI,...youOutfit});
 const pl={vx:0,vz:0,face:Math.PI,changing:0,eating:0};
+const WALK_SPEED=4.3,WALK_SNEAK=2;
 // guard
 const guard=person({x:2,z:8.6,ry:Math.PI/2,shirt:'#1b2a6b',pants:'#1b2a6b',skin:SKIN[2],hat:'cap',hatC:'#ffd23f',badge:true,belt:true,carry:true});
 const sus=person({shirt:PAL.pink,pants:'#2b2b2b',skin:SKIN[4],hat:'cap',hatC:PAL.teal,style:'bob'});
@@ -468,14 +469,25 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowd
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const stickEl=$('stick'),knob=$('knob');
-let look=null;
-cv.addEventListener('pointerdown',e=>{if(mode!=='game')return;if(e.pointerType==='mouse'||e.clientX>innerWidth*.55){look={id:e.pointerId,x:e.clientX};cv.setPointerCapture(e.pointerId);return}});
-cv.addEventListener('pointermove',e=>{if(!look||e.pointerId!==look.id)return;camYaw-=(e.clientX-look.x)*.006;look.x=e.clientX});
-const endLook=e=>{if(look&&e.pointerId===look.id)look=null};cv.addEventListener('pointerup',endLook);cv.addEventListener('pointercancel',endLook);
-cv.addEventListener('pointerdown',e=>{if(mode!=='game'||e.pointerType==='mouse')return;if(e.clientX>innerWidth*.55)return;joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;cv.setPointerCapture(e.pointerId);document.body.classList.add('phone');stickEl.style.left=(e.clientX-65)+'px';stickEl.style.top=(e.clientY-65)+'px';stickEl.style.bottom='auto'});
-cv.addEventListener('pointermove',e=>{if(e.pointerId!==joy.id)return;let dx=e.clientX-joy.ox,dy=e.clientY-joy.oy;const d=Math.hypot(dx,dy),mx=55;if(d>mx){dx*=mx/d;dy*=mx/d}joy.x=dx/mx;joy.y=dy/mx;knob.style.transform=`translate(${dx}px,${dy}px)`});
-const endJoy=e=>{if(e.pointerId!==joy.id)return;joy={x:0,y:0,id:null,ox:0,oy:0};knob.style.transform='';stickEl.style.left='';stickEl.style.top='';stickEl.style.bottom=''};
-cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
+// Camera look: pointer lock on PC (click the game, move the mouse), drag on the right side of a phone screen.
+let camYaw=0,camPitch=.42,look=null;
+const LOOK_MOUSE=.0024,LOOK_TOUCH=.0075;
+const lockHint=$('lockHint');
+const canLock=!touch&&'requestPointerLock' in cv;
+const locked=()=>document.pointerLockElement===cv;
+function addLook(dx,dy,k){camYaw-=dx*k;camPitch=Math.max(.12,Math.min(1.05,camPitch+dy*k))}
+document.addEventListener('pointerlockchange',()=>{lockHint.hidden=locked()||mode!=='game'||!canLock});
+document.addEventListener('mousemove',e=>{if(locked())addLook(e.movementX,e.movementY,LOOK_MOUSE)});
+cv.addEventListener('pointerdown',e=>{if(mode!=='game')return;
+  if(e.pointerType==='mouse'){if(canLock&&!locked()){const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}if(!locked()){look={id:e.pointerId,x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId)}catch{}}return}
+  if(e.clientX>innerWidth*.45){look={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);return}
+  joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;cv.setPointerCapture(e.pointerId);document.body.classList.add('phone');stickEl.style.left=(e.clientX-65)+'px';stickEl.style.top=(e.clientY-65)+'px';stickEl.style.bottom='auto'});
+cv.addEventListener('pointermove',e=>{
+  if(look&&e.pointerId===look.id){addLook(e.clientX-look.x,e.clientY-look.y,e.pointerType==='mouse'?LOOK_MOUSE*1.6:LOOK_TOUCH);look.x=e.clientX;look.y=e.clientY;return}
+  if(e.pointerId!==joy.id)return;let dx=e.clientX-joy.ox,dy=e.clientY-joy.oy;const d=Math.hypot(dx,dy),mx=55;if(d>mx){dx*=mx/d;dy*=mx/d}joy.x=dx/mx;joy.y=dy/mx;knob.style.transform=`translate(${dx}px,${dy}px)`});
+const endPtr=e=>{if(look&&e.pointerId===look.id)look=null;if(e.pointerId!==joy.id)return;joy={x:0,y:0,id:null,ox:0,oy:0};knob.style.transform='';stickEl.style.left='';stickEl.style.top='';stickEl.style.bottom=''};
+cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
 $('act').addEventListener('click',()=>interact());
 $('chat').addEventListener('click',()=>toast('"Not me, I just love cheese."'));
 
@@ -490,22 +502,22 @@ function rebuildYou(){const pos=you.position.clone(),ry=you.rotation.y;scene.rem
 function interact(){
   if(mode!=='game'||pl.changing>0||pl.eating>0)return;
   const s=nearStand();
-  if(s){const d=lookDiff(youOutfit,s.memory);pl.eating=1.1;
+  if(s){const d=lookDiff(youOutfit,s.memory);pl.eating=.7;
     if(Math.random()<CHANCE[d]){samples+=s.v;s.memory={...youOutfit};toast('Yum! +'+s.v+' ('+s.label.split(' ')[0]+')')}else toast('"Hey, you again!" The server remembers you.');return}
   const r=nearRack();
-  if(r){pl.changing=1.2;const o={...youOutfit};
+  if(r){pl.changing=.9;const o={...youOutfit};
     if(r.kind==='top'){let c;do{c=ri(COLS)}while(c===o.shirt);o.shirt=c;toast('New top. That counts as stolen goods.')}
     else if(r.kind==='hat'){const opts=[['cap',ri(COLS)],['beanie',ri(COLS)]];const [h,hc]=ri(opts);o.hat=h;o.hatC=hc;toast('New hat. Stolen!')}
     else{o.glasses=!o.glasses;toast(o.glasses?'Glasses on. Stolen!':'Glasses off.')}
-    stolen++;youOutfit=o;setTimeout(rebuildYou,450)}
+    stolen++;youOutfit=o;setTimeout(rebuildYou,350)}
 }
 
 // ---------- quality / camera ----------
-let composer=null,hq=!touch;
+let composer=null,hq=false;
 const GradeShader={uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec3 col=c.rgb;float l=dot(col,vec3(.299,.587,.114));col=mix(vec3(l),col,1.14);col=mix(col,col*col*(3.-2.*col),.18);col*=vec3(1.025,1.0,.965);vec2 d=vUv-.5;col*=1.-dot(d,d)*.6;gl_FragColor=vec4(col,c.a);}'};
 let aoPass=null,bloomPass=null;
-function buildComposer(){try{const rt=new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,samples:4});composer=new EffectComposer(renderer,rt);composer.addPass(new RenderPass(scene,cam));
+function buildComposer(){try{const rt=new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,samples:touch?2:4});composer=new EffectComposer(renderer,rt);composer.addPass(new RenderPass(scene,cam));
   aoPass=new GTAOPass(scene,cam,innerWidth,innerHeight);aoPass.updateGtaoMaterial({radius:.5,distanceExponent:1.6,thickness:1,scale:1.15,samples:12});composer.addPass(aoPass);
   bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.32,.5,2.2);composer.addPass(bloomPass);
   composer.addPass(new OutputPass());composer.addPass(new ShaderPass(GradeShader));composer.setSize(innerWidth,innerHeight);setHQ(hq)}catch(e){console.warn(e);composer=null}}
@@ -513,12 +525,19 @@ function setHQ(v){hq=v;if(aoPass)aoPass.enabled=v;if(bloomPass)bloomPass.enabled
 buildComposer();
 let mode='game';
 const camT=new THREE.Vector3(),camL=new THREE.Vector3();
-let camYaw=0,camDist=5.2;
-function camGoal(){const p=you.position,sy=Math.sin(camYaw),cy=Math.cos(camYaw);let d=5.2;
-  for(let k=1;k<=12;k++){const t=k/12*5.2;if(!freeAt(p.x+sy*t,p.z+cy*t,.2)){d=Math.max(1.4,t-.45);break}}
-  camDist+=(d-camDist)*(d<camDist?.5:.06);
-  const ox=cy*.75,oz=-sy*.75;camT.set(p.x+sy*camDist+ox,3.4+(5.2-camDist)*.12,p.z+cy*camDist+oz);camL.set(p.x-sy*3+ox,1.05,p.z-cy*3+oz)}
-function setMode(m){mode=m;$('bGame').setAttribute('aria-pressed',m==='game');$('bOrbit').setAttribute('aria-pressed',m==='orbit');controls.enabled=m==='orbit';roofBits.forEach(b=>b.visible=m==='game');
+// Third-person camera: rigid orbit around a smoothed follow point, pulled in when a shelf or wall is behind you.
+const follow=new THREE.Vector3();let camDist=5,camReady=false;
+const CAM_D=5.2,SHOULDER=.55;
+function camGoal(dt=1){const p=you.position;
+  if(!camReady){follow.set(p.x,0,p.z);camReady=true}
+  const k=1-Math.exp(-dt*18);follow.x+=(p.x-follow.x)*k;follow.z+=(p.z-follow.z)*k;
+  const sy=Math.sin(camYaw),cy=Math.cos(camYaw),cp=Math.cos(camPitch),sp=Math.sin(camPitch);
+  const ox=cy*SHOULDER,oz=-sy*SHOULDER;
+  let d=CAM_D;for(let i=1;i<=14;i++){const t=i/14*CAM_D*cp;if(!freeAt(follow.x+ox+sy*t,follow.z+oz+cy*t,.15)){d=Math.max(1.6,(t-.35)/cp);break}}
+  camDist=d<camDist?d:camDist+(d-camDist)*(1-Math.exp(-dt*4));
+  camT.set(follow.x+ox+sy*cp*camDist,1.55+sp*camDist,follow.z+oz+cy*cp*camDist);
+  camL.set(follow.x+ox-sy*.8,1.45,follow.z+oz-cy*.8)}
+function setMode(m){mode=m;$('bGame').setAttribute('aria-pressed',m==='game');$('bOrbit').setAttribute('aria-pressed',m==='orbit');controls.enabled=m==='orbit';roofBits.forEach(b=>b.visible=m==='game');lockHint.hidden=m!=='game'||!canLock||locked();if(m!=='game'&&locked())document.exitPointerLock();
   if(m==='orbit'){cam.position.set(2,30,30);controls.target.set(0,0,-1);controls.update()}else{camGoal();cam.position.copy(camT);cam.lookAt(camL)}}
 $('bGame').addEventListener('click',()=>setMode('game'));$('bOrbit').addEventListener('click',()=>setMode('orbit'));
 $('bPhone').addEventListener('click',()=>{const on=document.body.classList.toggle('phone');$('bPhone').setAttribute('aria-pressed',on)});
@@ -541,14 +560,22 @@ function update(dt){
   T+=dt;clockLeft=Math.max(0,clockLeft-dt);
   // player
   if(mode==='game'){
-    let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joy.x,iz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y;
-    const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il}
+    // Arrow left/right turn the camera (for trackpads); WASD / arrow up-down / joystick move relative to the camera.
+    if(keys.arrowleft)camYaw+=dt*2.6;if(keys.arrowright)camYaw-=dt*2.6;
+    let ix=(keys.d?1:0)-(keys.a?1:0)+joy.x,iz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joy.y;
+    let il=Math.hypot(ix,iz);if(il<.12&&joy.id!==null){ix=iz=0;il=0}if(il>1){ix/=il;iz/=il;il=1}
     {const sy=Math.sin(camYaw),cy=Math.cos(camYaw),wx=ix*cy+iz*sy,wz=-ix*sy+iz*cy;ix=wx;iz=wz}
-    const sneak=keys.shift||(il>0&&il<.55);const sp=(pl.changing>0||pl.eating>0)?0:(sneak?1.2:2.6);
-    pl.vx+=(ix*sp-pl.vx)*Math.min(1,dt*10);pl.vz+=(iz*sp-pl.vz)*Math.min(1,dt*10);
-    const p=you.position;const nx=p.x+pl.vx*dt,nz=p.z+pl.vz*dt;if(freeAt(nx,p.z))p.x=nx;else pl.vx=0;if(freeAt(p.x,nz))p.z=nz;else pl.vz=0;
-    const v=Math.hypot(pl.vx,pl.vz);if(v>.2)pl.face=Math.atan2(pl.vx,pl.vz);turn(you,pl.face,dt,12);
-    animate(you,dt,v>.25,v/2.2,T);
+    const joyMode=joy.id!==null,sneak=keys.shift;
+    let sp=sneak?WALK_SNEAK:WALK_SPEED;if(joyMode)sp=il<.6?WALK_SNEAK:WALK_SPEED;if(pl.changing>0||pl.eating>0)sp*=.35;
+    const acc=1-Math.exp(-dt*(il>0?14:18));
+    pl.vx+=(ix*sp-pl.vx)*acc;pl.vz+=(iz*sp-pl.vz)*acc;
+    const p=you.position;const nx=p.x+pl.vx*dt,nz=p.z+pl.vz*dt;
+    if(freeAt(nx,nz)){p.x=nx;p.z=nz}else{if(freeAt(nx,p.z))p.x=nx;else pl.vx*=.2;if(freeAt(p.x,nz))p.z=nz;else pl.vz*=.2}
+    // Bump softly off other shoppers instead of walking through them.
+    for(const o of [...npcs.map(n=>n.p),guard,...statics]){const dx=p.x-o.position.x,dz=p.z-o.position.z,d=Math.hypot(dx,dz);if(d<.72&&d>1e-3){const push=(.72-d);const qx=p.x+dx/d*push,qz=p.z+dz/d*push;if(freeAt(qx,qz)){p.x=qx;p.z=qz}}}
+    const v=Math.hypot(pl.vx,pl.vz);if(il>.05)pl.face=Math.atan2(ix,iz);turn(you,pl.face,dt,16);
+    you.userData.body.rotation.x=0;
+    animate(you,dt,v>.3,v/1.9,T);
   }else animate(you,dt,false,1,T);
   pl.changing=Math.max(0,pl.changing-dt);pl.eating=Math.max(0,pl.eating-dt);
   you.userData.eat+=((pl.eating>.2?1:0)-you.userData.eat)*Math.min(1,dt*10);
@@ -614,13 +641,19 @@ function drawLabels(){if(!showLabels)return;const w=innerWidth,h=innerHeight;for
 {const crt=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType});const cc=new THREE.CubeCamera(.1,80,crt);cc.position.set(0,2.6,-1);scene.add(cc);roofBits.forEach(b=>b.visible=true);cc.update(renderer,scene);
   const env=pmrem.fromCubemap(crt.texture);scene.environment=env.texture;scene.environmentIntensity=.75;scene.remove(cc);setMode(mode)}
 const clock=new THREE.Clock();
+// Auto quality: keep ~50+ fps by lowering or raising render resolution.
+let fAcc=0,fN=0;
+function adapt(dt){fAcc+=dt;fN++;if(fAcc<1.5)return;const avg=fAcc/fN;fAcc=0;fN=0;let n=pr;
+  if(avg>1/45)n=Math.max(.55,pr*.82);else if(avg<1/58)n=Math.min(MAXPR,pr*1.1);
+  if(Math.abs(n-pr)>.02){pr=n;renderer.setPixelRatio(pr);composer?.setPixelRatio(pr);resize()}}
 renderer.setAnimationLoop(()=>{
-  const dt=Math.min(.05,clock.getDelta());update(dt);
-  if(mode==='game'){camGoal();cam.position.lerp(camT,Math.min(1,dt*10));cam.lookAt(camL)}else controls.update();
+  const dt=Math.min(.25,clock.getDelta());let left=dt;while(left>1e-4){const st=Math.min(left,1/30);update(st);left-=st}
+  if(mode==='game'){camGoal(dt);cam.position.copy(camT);cam.lookAt(camL)}else controls.update();
+  adapt(dt);
   if(composer)composer.render();else renderer.render(scene,cam);
   hud();drawLabels();
 });
 $('load').remove();
 // QA hooks
-window.__qa={update,get you(){return you},npcs,guard,gd,boxes,freeAt,blocked,GW,cellOf,setMode,cam,controls,get T(){return T},renderer};
+window.__qa={get pr(){return pr},get camYaw(){return camYaw},set camYaw(v){camYaw=v},get you(){return you},npcs,guard,gd,boxes,freeAt,blocked,GW,cellOf,setMode,cam,controls,get T(){return T},renderer};
 }
