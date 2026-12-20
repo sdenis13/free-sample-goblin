@@ -431,7 +431,7 @@ for(const x of TILLS)block(x-1.25,Z1-5.15,x-.55,Z1-4.45,1.5);
     blockObj(g,.05);POI.push({x:cx0,z:cz0+1.3,ry:Math.PI,act:'reach'})}
   pallet(8,14,rpick(FAM.water),'-25%');pallet(11,14,rpick(FAM.soda),'2 for 1');pallet(14,14,rpick(FAM.juice),'-30%');pallet(-12,8,rpick(FAM.paper),'BIG PACK');pallet(20,8,rpick(FAM.beer),'-15%');
   function promo(cx0,cz0,fam){const g=grp(cx0,0,cz0);add(CY(1,1.05,.8,32),'#e8452c',0,.4,0,g);add(CY(1.08,1.08,.06,32),'#ffffff',0,.83,0,g);
-    for(let r=0;r<3;r++)for(let i=0;i<8-r*2;i++){const a=i/(8-r*2)*Math.PI*2+r;const rr=.75-r*.25;product(rpick(FAM[fam]),cx0+Math.cos(a)*rr,.86+r*.5,cz0+Math.sin(a)*rr,-a+Math.PI/2)}
+    [[.86,.86],[.58,1.22],[.3,1.58]].forEach(([rr,y],t)=>{if(t)add(CY(rr+.1,rr+.1,.36,28),t%2?'#ffffff':'#e8452c',0,y-.18,0,g);const n=Math.max(4,Math.round(rr*2*Math.PI/.25));for(let i=0;i<n;i++){const a=i/n*Math.PI*2;product(rpick(FAM[fam]),cx0+Math.cos(a)*(rr-.06),y,cz0+Math.sin(a)*(rr-.06),-a+Math.PI/2)}});
     add(CY(.03,.03,1.4,8),postM,0,2.3,0,g);add(B(1.2,.5,.05),new THREE.MeshStandardMaterial({map:signTex('NEW!','#ffffff','#e8452c'),roughness:.6}),0,3.1,0,g);
     blockObj(g,.05);POI.push({x:cx0+1.6,z:cz0,ry:-Math.PI/2,act:'reach'},{x:cx0-1.6,z:cz0,ry:Math.PI/2,act:'reach'})}
   promo(4,20,'cereal');promo(-12,20,'chips');promo(18,20,'choc');promo(2,8,'coffee');
@@ -472,6 +472,11 @@ function mergeStatic(){
   for(const o of dead)o.parent.remove(o);
   for(const [m,e] of groups){const g=mergeGeometries(e.geos,false);if(!g)continue;const mesh=new THREE.Mesh(g,m);mesh.castShadow=e.cast&&!m.transparent;mesh.receiveShadow=true;scene.add(mesh)}
 }
+// soft contact shadows under every fixture (the real shadow map only covers ~22 m around you)
+const SOFT=tex(64,64,(x,w,h)=>{const g=x.createRadialGradient(w/2,h/2,4,w/2,h/2,w/2);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.55,'rgba(0,0,0,.7)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,w,h)});
+const softM=new THREE.MeshBasicMaterial({map:SOFT,transparent:true,opacity:.32,depthWrite:false,color:'#3a2a1e'});
+{const geo=new THREE.PlaneGeometry(1,1);geo.rotateX(-Math.PI/2);const items=[];for(const b of boxes){const w=b.x1-b.x0,d=b.z1-b.z0;if(w>30||d>30||b.h<.3)continue;items.push({x:(b.x0+b.x1)/2,y:.025,z:(b.z0+b.z1)/2,sx:w+.9,sy:1,sz:d+.9})}
+ const im=instanced(geo,softM,items,false);im.receiveShadow=false;im.renderOrder=-1;im.userData.keep=1}
 mergeStatic();
 buildGrid();
 
@@ -657,7 +662,7 @@ function animate(p,dt,moving,speedFac,t){const u=p.userData;
   u.body.rotation.z=Math.sin(u.phase)*.04*u.walk;u.body.rotation.x=.06*u.walk;
   const aL=u.arms[0],aR=u.arms[1];
   aL.rotation.x=-sw*.6;aL.rotation.z=0;
-  if(u.carry){aR.rotation.x=0;aR.rotation.z=-2.55}
+  if(u.carry){aR.rotation.x=-2.3;aR.rotation.z=-.35}
   else if(u.cart){aL.rotation.x=-1.25;aR.rotation.x=-1.25;aR.rotation.z=0}
   else{const r=u.reach,e=u.eat;aR.rotation.x=sw*.6*(1-Math.max(r,e))-1.9*r-2.2*e;aR.rotation.z=.25*e}
   if(u.cart){aL.rotation.x=-1.25}
@@ -701,10 +706,23 @@ const WALK_SPEED=4.6,WALK_SNEAK=2;
 // guard
 const GUARD_SPOTS=[{x:6,z:22},{x:-10,z:-20},{x:20,z:10},{x:-30,z:-14}];
 const guard=person({x:6,z:22,ry:Math.PI/2,top:'long',topC:'#1b2a6b',bottom:'trousers',bottomC:'#1b2a6b',shoes:'boot',shoesC:'#1d1410',skin:SKIN[2],hat:'cap',hatC:'#ffd23f',badge:true,belt:true,carry:true});
-const sus=person({...makeOutfit(rng),top:'dress',topC:'#d6409f',hat:'sunhat',hatC:'#f2e6cf'});
-function attachSus(){guard.userData.body.add(sus);sus.position.set(.5,2.5,-.1);sus.rotation.set(0,Math.PI/2,Math.PI/2);sus.scale.setScalar(.9);guard.userData.carry=true}
-function dropSus(){scene.add(sus);sus.position.set(OFFICE_IN.x,0,OFFICE_IN.z);sus.rotation.set(0,-2.2,0);sus.scale.setScalar(.88);guard.userData.carry=false}
+const sus=person({...makeOutfit(rng),top:'hoodie',topC:'#d6409f',bottom:'jeans',bottomC:'#3e5f9c',shoes:'sneaker',shoesC:'#ffffff',hat:'cap',hatC:'#12a594'});
+// Fireman carry: hips on the guard's shoulder, face down, upper body hanging down his back, legs dangling in front.
+const CARRY={x:.62,y:2.42,z:.3,rx:-Math.PI/2-.4,s:.8};
+function attachSus(){guard.userData.body.add(sus);sus.position.set(CARRY.x,CARRY.y,CARRY.z);sus.rotation.set(CARRY.rx,Math.PI,0);sus.scale.setScalar(CARRY.s);sus.userData.carried=true;guard.userData.carry=true}
+function poseCarried(t){const u=sus.userData;if(!u.carried)return;const k=Math.sin(t*7);
+  u.body.position.set(0,0,0);u.body.rotation.set(0,0,0);
+  u.legs[0].rotation.set(-1.45+k*.3,0,.1);u.legs[1].rotation.set(-1.45-k*.3,0,-.1);
+  u.arms[0].rotation.set(-1.25+Math.sin(t*5)*.2,0,.15);u.arms[1].rotation.set(-1.25-Math.sin(t*5)*.2,0,-.15);
+  u.head.rotation.set(-.5,Math.sin(t*2)*.3,0)}
+function dropSus(){sus.userData.carried=false;scene.add(sus);sus.position.set(OFFICE_IN.x,0,OFFICE_IN.z);sus.rotation.set(0,-2.2,0);sus.scale.setScalar(.88);guard.userData.carry=false}
 attachSus();
+// soft blob shadow under every character
+const BLOB_N=npcList.length+statics.length+mannequins.length+2;
+const blobs=new THREE.InstancedMesh((()=>{const g=new THREE.PlaneGeometry(1.25,1.25);g.rotateX(-Math.PI/2);return g})(),new THREE.MeshBasicMaterial({map:SOFT,transparent:true,opacity:.42,depthWrite:false,color:'#2a1d14'}),BLOB_N);
+blobs.frustumCulled=false;blobs.renderOrder=-1;scene.add(blobs);
+const _bm=new THREE.Matrix4();
+function updBlobs(){let i=0;for(const o of [you,guard,...npcList,...statics,...mannequins]){const v=o.visible!==false;_bm.makeScale(v?1:0,1,v?1:0);_bm.setPosition(o.position.x,.03+(o.position.y||0),o.position.z);blobs.setMatrixAt(i++,_bm)}blobs.count=i;blobs.instanceMatrix.needsUpdate=true}
 const gd={phase:'toOffice',path:findPath(6,22,OFFICE_DOOR.x,OFFICE_DOOR.z)||[],timer:0,face:Math.PI/2,speed:1.6};
 
 // ---------- labels ----------
@@ -781,7 +799,7 @@ function buildComposer(){try{const rt=new THREE.WebGLRenderTarget(innerWidth,inn
   aoPass=new GTAOPass(scene,cam,innerWidth,innerHeight);aoPass.updateGtaoMaterial({radius:.5,distanceExponent:1.6,thickness:1,scale:1.15,samples:12});composer.addPass(aoPass);
   bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.32,.5,2.2);composer.addPass(bloomPass);
   composer.addPass(new OutputPass());composer.addPass(new ShaderPass(GradeShader));composer.setSize(innerWidth,innerHeight);setHQ(hq)}catch(e){console.warn(e);composer=null}}
-function setHQ(v){hq=v;if(aoPass)aoPass.enabled=v;if(bloomPass)bloomPass.enabled=true;}
+function setHQ(v){hq=v;$('bQ')?.setAttribute('aria-pressed',v);if(aoPass)aoPass.enabled=v;if(bloomPass)bloomPass.enabled=true;}
 buildComposer();
 let mode='game';const GAME_FOG=new THREE.Fog('#f3e6d8',38,120);
 const camT=new THREE.Vector3(),camL=new THREE.Vector3();
@@ -804,7 +822,7 @@ $('bPhone').addEventListener('click',()=>{const on=document.body.classList.toggl
 $('bPhone').setAttribute('aria-pressed',document.body.classList.contains('phone'));
 $('bLabels').addEventListener('click',()=>{showLabels=!showLabels;$('bLabels').setAttribute('aria-pressed',showLabels);lroot.style.display=showLabels?'':'none'});
 $('bQ').setAttribute('aria-pressed',hq);
-$('bQ').addEventListener('click',()=>{setHQ(!hq);$('bQ').setAttribute('aria-pressed',hq)});
+$('bQ').addEventListener('click',()=>{hqManual=true;setHQ(!hq);$('bQ').setAttribute('aria-pressed',hq)});
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?72:50;cam.updateProjectionMatrix();composer?.setSize(w,h)}
 addEventListener('resize',resize);resize();setMode('game');
 
@@ -863,8 +881,11 @@ function update(dt){
       if(n.timer<=0)nextGoal(n);
     }
   }
+  // keep shoppers from walking through each other
+  for(let i=0;i<npcs.length;i++){const a=npcs[i].p.position;for(let j=i+1;j<npcs.length;j++){const b=npcs[j].p.position;const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;if(d2<.49&&d2>1e-6){const d=Math.sqrt(d2),push=(.7-d)*.25,ux=dx/d*push,uz=dz/d*push;
+    if(freeAt(a.x-ux,a.z-uz,.3)){a.x-=ux;a.z-=uz}if(freeAt(b.x+ux,b.z+uz,.3)){b.x+=ux;b.z+=uz}}}}
   for(const s of statics){s.userData.look=Math.sin(T*.5+s.userData.phase)*.45;animate(s,dt,false,1,T)}
-  animate(sus,dt,false,1,T);
+  animate(sus,dt,false,1,T);poseCarried(T);
   // guard
   {const g=guard;
     if(gd.phase==='toOffice'||gd.phase==='toPick'||gd.phase==='patrol'||gd.phase==='toStart'){
@@ -903,7 +924,9 @@ function drawLabels(){if(!showLabels)return;const w=innerWidth,h=innerHeight;for
 const clock=new THREE.Clock();
 // Auto quality: keep ~50+ fps by lowering or raising render resolution.
 let fAcc=0,fN=0;
+let hqManual=false,goodWin=0;
 function adapt(dt){fAcc+=dt;fN++;if(fAcc<1.5)return;const avg=fAcc/fN;fAcc=0;fN=0;let n=pr;
+  if(!touch&&!hqManual){if(!hq&&pr>=MAXPR*.97&&avg<1/57){if(++goodWin>=3){setHQ(true);goodWin=0}}else if(hq&&avg>1/42){setHQ(false);goodWin=-6}else if(!hq)goodWin=Math.min(goodWin,0)}
   if(avg>1/45)n=Math.max(.55,pr*.82);else if(avg<1/58)n=Math.min(MAXPR,pr*1.1);
   if(Math.abs(n-pr)>.02){pr=n;renderer.setPixelRatio(pr);composer?.setPixelRatio(pr);resize()}}
 renderer.setAnimationLoop(()=>{
@@ -912,11 +935,11 @@ renderer.setAnimationLoop(()=>{
   for(const o of [...npcList,guard,...statics,...mannequins]){const dx=o.position.x-cam.position.x,dz=o.position.z-cam.position.z;const d2=dx*dx+dz*dz;o.visible=mode!=="game"||(d2>4&&d2<1600);const u=o.userData,px=o.position.x-you.position.x,pz=o.position.z-you.position.z,cs=px*px+pz*pz<256;if(u.meshes&&u.cs!==cs){u.cs=cs;for(const m of u.meshes)m.castShadow=cs}}
   for(const im of FAR){const c=im.userData.c,dx=c.x-cam.position.x,dz=c.z-cam.position.z,r=75+im.userData.r;im.visible=mode!=='game'||dx*dx+dz*dz<r*r}
   {const p=mode==='game'?you.position:controls.target,q=1.0;const sx=Math.round(p.x/q)*q,sz=Math.round(p.z/q)*q;sun.position.set(sx+9,26,sz+7);sun.target.position.set(sx,0,sz)}
-  adapt(dt);
+  updBlobs();adapt(dt);
   if(composer)composer.render();else renderer.render(scene,cam);
   hud();drawLabels();
 });
 $('load').remove();
 // QA hooks
-window.__qa={update,get pr(){return pr},get camYaw(){return camYaw},set camYaw(v){camYaw=v},get you(){return you},npcs,guard,gd,boxes,freeAt,blocked,GW,cellOf,setMode,cam,controls,get T(){return T},renderer,scene,npcList,statics,renderMain(){camGoal(1);cam.position.copy(camT);cam.lookAt(camL);renderer.render(scene,cam)}};
+window.__qa={update,get pr(){return pr},get camYaw(){return camYaw},set camYaw(v){camYaw=v},get you(){return you},npcs,guard,gd,boxes,freeAt,blocked,GW,cellOf,setMode,cam,controls,get T(){return T},renderer,scene,npcList,statics,OFFICE_DOOR,OFFICE_IN,sus,renderMain(){camGoal(1);cam.position.copy(camT);cam.lookAt(camL);renderer.render(scene,cam)}};
 }
