@@ -614,7 +614,7 @@ function update(dt){
     const acc=1-Math.exp(-dt*(il>0?14:18));
     pl.vx+=(ix*sp-pl.vx)*acc;pl.vz+=(iz*sp-pl.vz)*acc;
     const p=you.position;const nx=p.x+pl.vx*dt,nz=p.z+pl.vz*dt;
-    if(freeAt(nx,nz)){p.x=nx;p.z=nz}else{if(freeAt(nx,p.z))p.x=nx;else pl.vx*=.2;if(freeAt(p.x,nz))p.z=nz;else pl.vz*=.2}
+    if(freeAt(nx,nz)||!freeAt(p.x,p.z)){p.x=nx;p.z=nz}else{if(freeAt(nx,p.z))p.x=nx;else pl.vx*=.2;if(freeAt(p.x,nz))p.z=nz;else pl.vz*=.2}
     // Bump softly off other shoppers instead of walking through them.
     for(const o of [...npcs.map(n=>n.p),guard,...statics]){const dx=p.x-o.position.x,dz=p.z-o.position.z,d=Math.hypot(dx,dz);if(d<.72&&d>1e-3){const push=(.72-d);const qx=p.x+dx/d*push,qz=p.z+dz/d*push;if(freeAt(qx,qz)){p.x=qx;p.z=qz}}}
     const v=Math.hypot(pl.vx,pl.vz);if(il>.05)pl.face=Math.atan2(ix,iz);turn(you,pl.face,dt,16);
